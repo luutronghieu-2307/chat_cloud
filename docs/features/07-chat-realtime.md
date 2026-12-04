@@ -14,13 +14,17 @@ flowchart LR
 | `insertMessage(payload)` | `{ user_id, content: "Alo", message_type: "text" }` | `{ id: "uuid", created_at: "...", ... }` | Lưu tin nhắn chữ hoặc metadata file |
 | `deleteMessageRecord(id)` | `"msg-uuid-1"` | Xóa dòng trong `public.messages` | Xóa tin nhắn và báo Realtime |
 | `subscribeToMessages` | `{ onInsert, onUpdate, onDelete, onStatusChange }` | Hàm `cleanup()` hủy kênh WebSocket | Nhận tin tức thì từ thiết bị khác |
-| `useChatMessages` | `user`, `getValidGoogleToken`, `driveFolderId`, `searchKeyword` | `{ messages, loading, uploads, realtimeConnected, sendTextMessage, sendFiles, deleteMessage }` | Bộ não điều phối chat, upload `%` & xóa đồng bộ |
-| `<ChatHeader />` | `userEmail`, `realtimeConnected={true}`, `isSearchOpen` | Thanh trên cùng: `"Cloud của tôi"` + chấm xanh + tìm kiếm + đăng xuất | Hiển thị trạng thái & điều hướng |
-| `<ChatWindow />` | `messages`, `uploads: [{ fileName, percent: 65 }]`, `onDropFiles` | Danh sách tin cuộn cuối + nhãn ngày + khung kéo-thả + thẻ `%` | Hiển thị luồng chat & tiến trình |
-| `<MessageBubble />` | `message` *(chữ / link / ảnh / video / file `.zip`)* | Link bấm được / Ảnh / Video / Thẻ tải `.zip` / Nút `Xóa?` 2 bước | Render đúng từng loại tin nhắn |
-| `<ChatInput />` | Gõ `Enter` / Dán `Ctrl+V` ảnh / Chọn nhiều file | Gửi chữ ngay hoặc hiện pill file chờ gửi kèm nút `X` | Nhập liệu đa phương tiện dính đáy |
+| `useChatMessages` | `user`, `getValidGoogleToken`, `driveFolderId`, `remainingQuotaBytes`, `searchKeyword` | `{ messages, loading, uploads, realtimeConnected, sendTextMessage, sendFiles, cancelUpload, deleteMessage }` | Bộ não điều phối chat, hàng đợi upload `%`, hủy upload & xóa đồng bộ |
+| `useChatUploadQueue` | `files[]`, `caption`, `driveFolderId`, `remainingQuotaBytes` | Pool **tối đa 3 luồng song song** + kiểm tra quota + `AbortController` từng file + `drive.cache` | Tải ngầm nhiều file không chặn UI, hỗ trợ hủy từng file |
+| `<ChatHeader />` | `userEmail`, `realtimeConnected={true}`, `driveQuota`, `isSearchOpen` | Thanh trên cùng: `"Cloud của tôi"` + chấm xanh + dung lượng Drive + tìm kiếm + đăng xuất | Hiển thị trạng thái, dung lượng & điều hướng |
+| `<ChatWindow />` | `messages`, `uploads: [{ fileName, percent: 65 }]`, `onCancelUpload`, `onDropFiles` | Danh sách tin cuộn cuối + nhãn ngày + khung kéo-thả + thẻ `%` có nút **Hủy** | Hiển thị luồng chat, tiến trình & nút hủy upload |
+| `<MessageBubble />` | `message` *(chữ / link / ảnh / video / file `.zip`)* | Link bấm được / `<MessageMedia />` / Nút `Xóa?` 2 bước | Render khung tin nhắn & nút thao tác |
+| `<MessageMedia />` | `message` *(ảnh / video / `.zip`)* | Ảnh hiện ngay / Video **lazy-load** (chỉ tải khi bấm **Phát video**, máy vừa gửi hiện luôn) / Thẻ `.zip` | Tối ưu hiển thị & tiết kiệm băng thông |
+| `<ChatInput />` | Gõ `Enter` / Dán `Ctrl+V` ảnh / Chọn nhiều file | Đẩy file vào hàng đợi & **mở khóa ô nhập ngay** để tiếp tục gõ tin | Nhập liệu đa phương tiện dính đáy không bị khóa |
 | `<MediaLightbox />` | `fileId="drv_img"`, `fileName="anh.png"` | Modal phóng to ảnh toàn màn hình + nút tải + `Esc` để đóng | Xem ảnh nét |
 | `<ChatPage />` | *(Kết nối `useAuth` + `useSearchFilter` + `useChatMessages`)* | Giao diện `/` hoàn chỉnh *(tự chuyển `/login` nếu chưa đăng nhập)* | Màn hình chính của ứng dụng |
+| `useActiveUploadGuards` | `hasActiveUploads={true/false}` | Bật/tắt Screen Wake Lock & cảnh báo `beforeunload` khi đóng tab | Chống tắt màn hình mobile & mất tiến trình upload |
+| `<ResumableBanner />` | `sessions`, `onResumeFiles`, `onDismissSession` | Hiện danh sách file tải dở % + nút chọn lại file để tiếp tục hoặc xóa | Hỗ trợ nối lại file lớn sau khi reload/rớt mạng |
 
 ### Mẫu 1 tin nhắn (`ChatMessage`) & 1 tiến trình upload (`UploadProgressItem`):
 ```ts

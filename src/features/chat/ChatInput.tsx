@@ -22,7 +22,7 @@ export function ChatInput({
 }: ChatInputProps) {
   const [text, setText] = useState('');
   const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
-  const [sending, setSending] = useState(false);
+  const [sendingText, setSendingText] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -51,7 +51,7 @@ export function ChatInput({
   };
 
   const handleSubmit = async () => {
-    if (disabled || sending) {
+    if (disabled) {
       return;
     }
     const trimmed = text.trim();
@@ -59,19 +59,24 @@ export function ChatInput({
       return;
     }
 
-    setSending(true);
+    if (queuedFiles.length > 0) {
+      const filesToSend = [...queuedFiles];
+      setQueuedFiles([]);
+      setText('');
+      void onSendFiles(filesToSend, trimmed || undefined);
+      return;
+    }
+
+    if (sendingText) {
+      return;
+    }
+
+    setSendingText(true);
+    setText('');
     try {
-      if (queuedFiles.length > 0) {
-        const filesToSend = [...queuedFiles];
-        setQueuedFiles([]);
-        setText('');
-        await onSendFiles(filesToSend, trimmed || undefined);
-      } else {
-        setText('');
-        await onSendText(trimmed);
-      }
+      await onSendText(trimmed);
     } finally {
-      setSending(false);
+      setSendingText(false);
     }
   };
 
@@ -82,7 +87,8 @@ export function ChatInput({
     }
   };
 
-  const canSend = !disabled && !sending && (text.trim().length > 0 || queuedFiles.length > 0);
+  const canSend =
+    !disabled && (queuedFiles.length > 0 || (!sendingText && text.trim().length > 0));
 
   return (
     <div className="shrink-0 border-t border-slate-200 bg-white px-3 pt-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900">
@@ -120,7 +126,7 @@ export function ChatInput({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={disabled || sending}
+          disabled={disabled}
           aria-label="Đính kèm ảnh, video hoặc file"
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-blue-600 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800"
         >

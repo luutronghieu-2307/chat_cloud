@@ -1,6 +1,6 @@
 'use client';
 
-import { UploadCloud } from 'lucide-react';
+import { UploadCloud, X } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { formatDateDivider, isSameCalendarDay } from '@/utils/ut_date';
@@ -20,6 +20,7 @@ export function ChatWindow({
   getValidGoogleToken,
   onPreviewImage,
   onDeleteMessage,
+  onCancelUpload,
   onDropFiles,
 }: ChatWindowProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -110,7 +111,20 @@ export function ChatWindow({
               <div className="w-72 rounded-2xl rounded-br-md bg-blue-500/90 p-3 text-white shadow-sm">
                 <div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-medium">
                   <span className="truncate">{item.fileName}</span>
-                  <span>{item.percent}%</span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span>{item.percent}%</span>
+                    <button
+                      type="button"
+                      onClick={() => onCancelUpload(item.tempId)}
+                      aria-label={`Hủy tải lên ${item.fileName}`}
+                      className="inline-flex items-center gap-0.5 rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold text-white transition hover:bg-white/30"
+                    >
+                      <X className="h-3 w-3" />
+                      {item.status === 'error'
+                        ? CHAT_LABELS.dismissUploadError
+                        : CHAT_LABELS.cancelUpload}
+                    </button>
+                  </div>
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/25">
                   <div

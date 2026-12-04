@@ -6,6 +6,13 @@ import { ErrorBanner } from '@/components/ErrorBanner';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { useAuth } from '@/features/auth';
 import {
+  clearLocalMediaCache,
+  clearResumableSessions,
+  removeResumableSession,
+  useDriveQuota,
+  useResumableSessions,
+} from '@/features/drive-storage';
+import {
   FilterTabs,
   filterMessages,
   SearchBar,
@@ -15,6 +22,8 @@ import { ChatHeader } from './ChatHeader';
 import { ChatInput } from './ChatInput';
 import { ChatWindow } from './ChatWindow';
 import { MediaLightbox } from './MediaLightbox';
+import { ResumableBanner } from './ResumableBanner';
+import { useActiveUploadGuards } from './chat.guards.hook';
 import { useChatMessages } from './chat.hook';
 
 /**
@@ -46,6 +55,12 @@ export function ChatPage() {
   } = useSearchFilter();
 
   const {
+    quota: driveQuota,
+    loading: quotaLoading,
+    refreshQuota,
+  } = useDriveQuota(user?.id ?? null, getValidGoogleToken);
+
+  const {
     messages,
     loading: chatLoading,
     error: chatError,
@@ -53,13 +68,18 @@ export function ChatPage() {
     uploads,
     sendTextMessage,
     sendFiles,
+    cancelUpload,
     deleteMessage,
     clearError: clearChatError,
   } = useChatMessages({
     user,
     getValidGoogleToken,
     driveFolderId,
+    remainingQuotaBytes: driveQuota?.remaining ?? null,
     onFolderResolved: setDriveFolderId,
+    onStorageChanged: () => {
+      void refreshQuota();
+    },
     searchKeyword: debouncedKeyword,
   });
 
@@ -67,6 +87,19 @@ export function ChatPage() {
     fileId: string;
     fileName: string;
   } | null>(null);
+
+  const hasActiveUploads = uploads.some((item) => item.status === 'uploading');
+  useActiveUploadGuards(hasActiveUploads);
+
+  const savedSessions = useResumableSessions();
+  const pendingResumableSessions = useMemo(() => {
+    const activeFingerprints = new Set(
+      uploads.filter((item) => item.status === 'uploading').map((item) => item.fingerprint)
+    );
+    return savedSessions.filter(
+      (session) => session.uploadedBytes > 0 && !activeFingerprints.has(session.fingerprint)
+    );
+  }, [savedSessions, uploads]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -101,8 +134,14 @@ export function ChatPage() {
         userEmail={user.email}
         realtimeConnected={realtimeConnected}
         isSearchOpen={isSearchOpen}
+        driveQuota={driveQuota}
+        quotaLoading={quotaLoading}
         onToggleSearch={toggleSearch}
-        onLogout={() => void logout()}
+        onLogout={() => {
+          clearLocalMediaCache();
+          clearResumableSessions();
+          void logout();
+        }}
       />
 
       {isSearchOpen ? (
@@ -128,6 +167,12 @@ export function ChatPage() {
         </div>
       ) : null}
 
+      <ResumableBanner
+        sessions={pendingResumableSessions}
+        onResumeFiles={(files) => void sendFiles(files)}
+        onDismissSession={removeResumableSession}
+      />
+
       <ChatWindow
         messages={visibleMessages}
         uploads={uploads}
@@ -137,6 +182,7 @@ export function ChatPage() {
         getValidGoogleToken={getValidGoogleToken}
         onPreviewImage={(fileId, fileName) => setPreviewMedia({ fileId, fileName })}
         onDeleteMessage={deleteMessage}
+        onCancelUpload={cancelUpload}
         onDropFiles={(files) => void sendFiles(files)}
       />
 

@@ -3,10 +3,9 @@ import {
   deleteDriveFile,
   downloadDriveFile,
   fetchDriveFileBlobUrl,
+  fetchDriveStorageQuota,
   findOrCreateAppFolder,
-  uploadFileToDrive,
 } from '@/features/drive-storage/drive.api';
-import { DriveHttpError } from '@/features/drive-storage/drive.model';
 
 describe('drive.api', () => {
   beforeEach(() => {
@@ -71,89 +70,56 @@ describe('drive.api', () => {
     });
   });
 
-  describe('uploadFileToDrive', () => {
-    it('uploads file via resumable session and reports progress', async () => {
+  describe('fetchDriveStorageQuota', () => {
+    it('parses standard Google Drive quota and unlimited accounts accurately', async () => {
       vi.stubGlobal(
         'fetch',
-        vi.fn().mockResolvedValue({
-          ok: true,
-          headers: new Headers({ Location: 'https://upload.drive/session-1' }),
-        })
+        vi
+          .fn()
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+              storageQuota: {
+                limit: '16106127360',
+                usage: '8053063680',
+              },
+            }),
+          })
+          .mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+              storageQuota: {
+                usage: '1048576',
+              },
+            }),
+          })
       );
 
-      class MockXHR {
-        status = 200;
-        responseText = JSON.stringify({ id: 'file-123' });
-        upload: { onprogress?: (e: ProgressEvent) => void } = {};
-        onload?: () => void;
-        onerror?: () => void;
-        open = vi.fn();
-        setRequestHeader = vi.fn();
-        send = vi.fn(() => {
-          this.upload.onprogress?.({
-            lengthComputable: true,
-            loaded: 50,
-            total: 100,
-          } as ProgressEvent);
-          this.onload?.();
-        });
-      }
+      await expect(fetchDriveStorageQuota('tok')).resolves.toEqual({
+        limit: 16106127360,
+        usage: 8053063680,
+        remaining: 8053063680,
+        usagePercent: 50,
+      });
 
-      vi.stubGlobal('XMLHttpRequest', MockXHR);
-
-      const onProgress = vi.fn();
-      const file = new File(['hello'], 'notes.txt', { type: 'text/plain' });
-      const res = await uploadFileToDrive(file, 'tok', 'fld-1', onProgress);
-
-      expect(onProgress).toHaveBeenCalledWith(50);
-      expect(res).toEqual({
-        id: 'file-123',
-        name: 'notes.txt',
-        mimeType: 'text/plain',
-        size: 5,
+      await expect(fetchDriveStorageQuota('tok')).resolves.toEqual({
+        limit: null,
+        usage: 1048576,
+        remaining: null,
+        usagePercent: null,
       });
     });
 
-    it('throws DriveHttpError on init failure, missing location, XHR error, or non-2xx XHR status', async () => {
+    it('throws DriveHttpError when about API returns non-ok status', async () => {
       vi.stubGlobal(
         'fetch',
-        vi.fn().mockResolvedValueOnce({ ok: false, status: 401 })
-      );
-      const file = new File(['x'], 'x.bin');
-      await expect(uploadFileToDrive(file, 'tok')).rejects.toBeInstanceOf(DriveHttpError);
-
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockResolvedValue({ ok: true, headers: new Headers() })
-      );
-      await expect(uploadFileToDrive(file, 'tok')).rejects.toThrow('Location');
-
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockResolvedValue({
-          ok: true,
-          headers: new Headers({ Location: 'https://upload.drive/s2' }),
-        })
+        vi.fn().mockResolvedValue({ ok: false, status: 401 })
       );
 
-      class FailStatusXHR {
-        status = 500;
-        responseText = '';
-        upload = {};
-        onload?: () => void;
-        onerror?: () => void;
-        open = vi.fn();
-        setRequestHeader = vi.fn();
-        send = vi.fn(() => this.onload?.());
-      }
-      vi.stubGlobal('XMLHttpRequest', FailStatusXHR);
-      await expect(uploadFileToDrive(file, 'tok')).rejects.toMatchObject({ status: 500 });
-
-      class NetworkErrorXHR extends FailStatusXHR {
-        send = vi.fn(() => this.onerror?.());
-      }
-      vi.stubGlobal('XMLHttpRequest', NetworkErrorXHR);
-      await expect(uploadFileToDrive(file, 'tok')).rejects.toThrow('Lỗi mạng');
+      await expect(fetchDriveStorageQuota('tok')).rejects.toMatchObject({
+        name: 'DriveHttpError',
+        status: 401,
+      });
     });
   });
 

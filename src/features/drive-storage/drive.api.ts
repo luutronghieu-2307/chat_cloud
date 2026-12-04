@@ -1,16 +1,11 @@
 import {
   APP_DRIVE_FOLDER_NAME,
-  DEFAULT_MIME_TYPE,
+  DRIVE_ABOUT_ENDPOINT,
   DRIVE_ERRORS,
   DRIVE_FILES_ENDPOINT,
   DRIVE_FOLDER_MIME,
-  DRIVE_UPLOAD_ENDPOINT,
 } from './drive.config';
-import {
-  DriveHttpError,
-  type DriveProgressCallback,
-  type DriveUploadResult,
-} from './drive.model';
+import { DriveHttpError, type DriveStorageQuota } from './drive.model';
 
 /**
  * Verifies an existing folder or finds/creates the dedicated PersonalCloudChat Drive folder.
@@ -74,71 +69,32 @@ export async function findOrCreateAppFolder(
 }
 
 /**
- * Uploads a file directly from the browser to Google Drive using Resumable Upload.
+ * Fetches Google Drive account storage quota (usage and total limit).
  */
-export async function uploadFileToDrive(
-  file: File,
-  accessToken: string,
-  folderId?: string | null,
-  onProgress?: DriveProgressCallback
-): Promise<DriveUploadResult> {
-  const mimeType = file.type || DEFAULT_MIME_TYPE;
-  const metadata: Record<string, unknown> = {
-    name: file.name,
-    mimeType,
+export async function fetchDriveStorageQuota(
+  accessToken: string
+): Promise<DriveStorageQuota> {
+  const res = await fetch(DRIVE_ABOUT_ENDPOINT, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (!res.ok) {
+    throw new DriveHttpError(`${DRIVE_ERRORS.fetchQuota} (${res.status})`, res.status);
+  }
+
+  const data = (await res.json()) as {
+    storageQuota?: { limit?: string; usage?: string };
   };
-  if (folderId) {
-    metadata.parents = [folderId];
-  }
+  const rawUsage = Number(data.storageQuota?.usage ?? 0);
+  const usage = Number.isFinite(rawUsage) && rawUsage >= 0 ? rawUsage : 0;
 
-  const initRes = await fetch(DRIVE_UPLOAD_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json; charset=UTF-8',
-      'X-Upload-Content-Type': mimeType,
-      'X-Upload-Content-Length': String(file.size),
-    },
-    body: JSON.stringify(metadata),
-  });
+  const rawLimit = data.storageQuota?.limit !== undefined ? Number(data.storageQuota.limit) : null;
+  const limit = rawLimit !== null && Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : null;
+  const remaining = limit !== null ? Math.max(0, limit - usage) : null;
+  const usagePercent =
+    limit !== null ? Math.min(100, Math.round((usage / limit) * 100)) : null;
 
-  if (!initRes.ok) {
-    throw new DriveHttpError(`${DRIVE_ERRORS.initUpload} (${initRes.status})`, initRes.status);
-  }
-
-  const uploadUrl = initRes.headers.get('Location');
-  if (!uploadUrl) {
-    throw new DriveHttpError(DRIVE_ERRORS.missingUploadLocation, 500);
-  }
-
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', uploadUrl, true);
-    xhr.setRequestHeader('Content-Type', mimeType);
-
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && onProgress) {
-        onProgress(Math.round((event.loaded / event.total) * 100));
-      }
-    };
-
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        const data = JSON.parse(xhr.responseText) as { id: string };
-        resolve({
-          id: data.id,
-          name: file.name,
-          mimeType,
-          size: file.size,
-        });
-      } else {
-        reject(new DriveHttpError(`${DRIVE_ERRORS.uploadFailed} (${xhr.status})`, xhr.status));
-      }
-    };
-
-    xhr.onerror = () => reject(new DriveHttpError(DRIVE_ERRORS.networkUpload, 0));
-    xhr.send(file);
-  });
+  return { limit, usage, remaining, usagePercent };
 }
 
 /**

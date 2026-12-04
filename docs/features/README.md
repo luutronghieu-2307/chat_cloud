@@ -12,3 +12,6 @@ Mỗi file bên dưới tóm tắt 1 tính năng bằng **sơ đồ luồng ví 
 | 06 | Tìm Kiếm & Lọc Nhanh | [06-search-filter.md](./06-search-filter.md) | `SearchBar` (debounce 300ms), `FilterTabs` |
 | 07 | Khung Chat Realtime | [07-chat-realtime.md](./07-chat-realtime.md) | Realtime sync, `Ctrl+V`, kéo thả, Lightbox, xóa đồng bộ |
 | 08 | PWA & Mobile UI | [08-pwa-ui.md](./08-pwa-ui.md) | `manifest.ts`, icon cài điện thoại, bàn phím không che ô nhập |
+| 09 | Tối Ưu Upload & Media | [09-upload-media-optimization.md](./09-upload-media-optimization.md) | Mở khóa `ChatInput`, pool 3 upload song song, lazy video, local `ObjectURL` cache |
+| 10 | Chunked Upload, Retry & Quota | [10-chunked-upload-retry-quota.md](./10-chunked-upload-retry-quota.md) | Thanh dung lượng Drive + chặn file vượt quota + chunk 8 MB (`308`) + auto-retry + nút Hủy upload |
+| 11 | Resume Đa Phiên, Wake Lock & Guard | [11-resume-wakelock-guard.md](./11-resume-wakelock-guard.md) | Lưu `uploadUrl` vào `localStorage` để Resume (`bytes */total`) + Wake Lock + cảnh báo `beforeunload` |

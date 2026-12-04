@@ -4,10 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   deleteDriveFile,
   DriveHttpError,
-  findOrCreateAppFolder,
-  uploadFileToDrive,
+  revokeCachedMediaUrl,
 } from '@/features/drive-storage';
-import { classifyMessageType } from '@/utils/ut_file';
 import {
   deleteMessageRecord,
   fetchMessages,
@@ -17,20 +15,22 @@ import {
 import { CHAT_ERRORS } from './chat.config';
 import type {
   ChatMessage,
-  UploadProgressItem,
   UseChatMessagesParams,
   UseChatMessagesResult,
 } from './chat.model';
+import { useChatUploadQueue } from './chat.upload.hook';
 
 /**
- * Coordinates realtime chat messages, Resumable Google Drive file uploads,
+ * Coordinates realtime chat messages, parallel Google Drive file uploads,
  * and synchronized Drive + Supabase message deletion.
  */
 export function useChatMessages({
   user,
   getValidGoogleToken,
   driveFolderId,
+  remainingQuotaBytes,
   onFolderResolved,
+  onStorageChanged,
   searchKeyword,
 }: UseChatMessagesParams): UseChatMessagesResult {
   const userId = user?.id ?? null;
@@ -39,7 +39,6 @@ export function useChatMessages({
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [realtimeConnected, setRealtimeConnected] = useState<boolean>(false);
-  const [uploads, setUploads] = useState<UploadProgressItem[]>([]);
 
   useEffect(() => {
     if (!userId || !queryKey) {
@@ -95,6 +94,26 @@ export function useChatMessages({
     });
   }, [userId]);
 
+  const appendSavedMessage = useCallback((saved: ChatMessage) => {
+    setMessages((prev) =>
+      prev.some((item) => item.id === saved.id) ? prev : [...prev, saved]
+    );
+  }, []);
+
+  const clearError = useCallback(() => setError(null), []);
+
+  const { uploads, sendFiles, cancelUpload } = useChatUploadQueue({
+    userId,
+    getValidGoogleToken,
+    driveFolderId,
+    remainingQuotaBytes,
+    onFolderResolved,
+    onMessageSaved: appendSavedMessage,
+    onUploadComplete: onStorageChanged,
+    onError: setError,
+    onClearError: clearError,
+  });
+
   const sendTextMessage = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
@@ -108,87 +127,12 @@ export function useChatMessages({
           content: trimmed,
           message_type: 'text',
         });
-        setMessages((prev) =>
-          prev.some((item) => item.id === created.id) ? prev : [...prev, created]
-        );
+        appendSavedMessage(created);
       } catch (err) {
         setError(err instanceof Error ? err.message : CHAT_ERRORS.sendMessage);
       }
     },
-    [userId]
-  );
-
-  const sendFiles = useCallback(
-    async (files: File[], caption?: string) => {
-      if (!userId || files.length === 0) {
-        return;
-      }
-      setError(null);
-
-      const uploadSingleFile = async (file: File, index: number) => {
-        const tempId = `${Date.now()}-${index}-${file.name}`;
-        setUploads((prev) => [
-          ...prev,
-          { tempId, fileName: file.name, fileSize: file.size, percent: 0, status: 'uploading' },
-        ]);
-
-        const updateUpload = (patch: Partial<UploadProgressItem>) => {
-          setUploads((prev) =>
-            prev.map((item) => (item.tempId === tempId ? { ...item, ...patch } : item))
-          );
-        };
-
-        const runUploadWithToken = async (forceRefresh: boolean) => {
-          const token = await getValidGoogleToken(forceRefresh);
-          const resolvedFolderId = await findOrCreateAppFolder(token, driveFolderId);
-          if (resolvedFolderId !== driveFolderId) {
-            await onFolderResolved(resolvedFolderId);
-          }
-          return uploadFileToDrive(file, token, resolvedFolderId, (percent) => {
-            updateUpload({ percent });
-          });
-        };
-
-        try {
-          let uploaded;
-          try {
-            uploaded = await runUploadWithToken(false);
-          } catch (err) {
-            if (err instanceof DriveHttpError && err.status === 401) {
-              uploaded = await runUploadWithToken(true);
-            } else {
-              throw err;
-            }
-          }
-
-          const note = index === 0 && caption?.trim() ? caption.trim() : null;
-          const saved = await insertMessage({
-            user_id: userId,
-            content: note,
-            message_type: classifyMessageType(uploaded.mimeType, uploaded.name),
-            drive_file_id: uploaded.id,
-            file_name: uploaded.name,
-            file_mime_type: uploaded.mimeType,
-            file_size: uploaded.size,
-          });
-
-          setMessages((prev) =>
-            prev.some((item) => item.id === saved.id) ? prev : [...prev, saved]
-          );
-          updateUpload({ percent: 100, status: 'done' });
-          setUploads((prev) => prev.filter((item) => item.tempId !== tempId));
-        } catch (err) {
-          const message = err instanceof Error ? err.message : CHAT_ERRORS.uploadFile;
-          updateUpload({ status: 'error', error: message });
-          setError(message);
-        }
-      };
-
-      for (let i = 0; i < files.length; i += 1) {
-        await uploadSingleFile(files[i], i);
-      }
-    },
-    [driveFolderId, getValidGoogleToken, onFolderResolved, userId]
+    [appendSavedMessage, userId]
   );
 
   const deleteMessage = useCallback(
@@ -207,17 +151,19 @@ export function useChatMessages({
               throw err;
             }
           }
+          revokeCachedMediaUrl(message.drive_file_id);
         }
         await deleteMessageRecord(message.id);
         setMessages((prev) => prev.filter((item) => item.id !== message.id));
+        if (message.drive_file_id) {
+          onStorageChanged?.();
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : CHAT_ERRORS.deleteMessage);
       }
     },
-    [getValidGoogleToken]
+    [getValidGoogleToken, onStorageChanged]
   );
-
-  const clearError = useCallback(() => setError(null), []);
 
   return {
     messages: userId ? messages : [],
@@ -227,6 +173,7 @@ export function useChatMessages({
     uploads,
     sendTextMessage,
     sendFiles,
+    cancelUpload,
     deleteMessage,
     clearError,
   };

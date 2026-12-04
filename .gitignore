@@ -1,30 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # ==========================================
-# 1. AI ASSISTANT & PERSONAL RULES
-# ==========================================
-AGENTS.md
-AGENTS_mini.md
-AGENTS_starter.md
-ROLE.md
-rules/
-roles/
-rule_code/
-CLAUDE.md
-GEMINI.md
-COPILOT.md
-CURSOR.md
-.agents/
-.gemini/
-.cursor/
-tasks/
-.tasks/
-TASK_PLAN.md
-task_*.md
-*.task.md
-
-# ==========================================
-# 2. SECRETS & ENVIRONMENT
+# 1. SECRETS & ENVIRONMENT
 # ==========================================
 .env
 .env.*
@@ -37,7 +14,7 @@ id_rsa*
 secrets.json
 
 # ==========================================
-# 3. RUNTIME, DEPENDENCIES & BUILD
+# 2. RUNTIME, DEPENDENCIES & BUILD
 # ==========================================
 /node_modules
 /.pnp
@@ -65,7 +42,7 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # ==========================================
-# 4. TESTING & COVERAGE
+# 3. TESTING & COVERAGE
 # ==========================================
 /coverage
 coverage/
@@ -73,7 +50,7 @@ coverage/
 .nyc_output/
 
 # ==========================================
-# 5. IDE & OS
+# 4. IDE & OS
 # ==========================================
 .vscode/*
 !.vscode/extensions.json

@@ -1,9 +1,7 @@
 # Trạng Thái Dự Án — Personal Cloud Chat (PWA)
 
-- **Giai đoạn hiện tại:** Gate 3 — Hoàn tất code, test, QA & Security local (chờ Human tự Push GitHub & Deploy Vercel)
-- **Gate đã qua:** [x] Gate 1 (Requirements & GUIDE.md)  [x] Gate 2 (Architecture & Task Plan)  [x] Gate 3 Local QA & Security
-- **Vai trò đang xử lý:** Security / Gate 3 Handover (AI đã hoàn thành phạm vi được phép)
-- **Role 10 (Push GitHub & Deploy Vercel):** `HUMAN EXECUTE — AI KHÔNG ĐỘNG VÀO`
+- **Trạng thái hiện tại:** Hoàn tất phát triển, unit test, QA & rà soát bảo mật local — sẵn sàng deploy Production lên Vercel
+- **Mốc đã hoàn thành:** `[x]` Requirements & Design  `[x]` Implementation  `[x]` Local QA & Security Review
 
 ---
 
@@ -11,7 +9,7 @@
 
 | Phase | ID | Tên Task | Trạng thái | Black-Box Doc |
 | :---: | :--- | :--- | :---: | :--- |
-| 1 | `TASK-001` | Cập nhật `.gitignore` bảo vệ `.env`, `rule_code/` & artifacts | `[x]` DONE | [01-infrastructure-docker.md](./features/01-infrastructure-docker.md) |
+| 1 | `TASK-001` | Cập nhật `.gitignore` bảo vệ `.env`, secrets & build artifacts | `[x]` DONE | [01-infrastructure-docker.md](./features/01-infrastructure-docker.md) |
 | 1 | `TASK-002` | Cấu hình Vitest (`vitest.config.ts`, `test/setup.ts`, `package.json`) | `[x]` DONE | [01-infrastructure-docker.md](./features/01-infrastructure-docker.md) |
 | 1 | `TASK-003` | Thiết lập Docker-First (`Dockerfile`, `docker-compose.yml`, `.dockerignore`) | `[x]` DONE | [01-infrastructure-docker.md](./features/01-infrastructure-docker.md) |
 | 1 | `TASK-004` | Tạo script quản trị Docker kèm Terminal Menu (`scripts/setup_and_run.sh`, `./run.sh`) | `[x]` DONE | [01-infrastructure-docker.md](./features/01-infrastructure-docker.md) |
@@ -38,4 +36,4 @@
 | 8 | `TASK-025` | Tạo danh mục tài liệu hộp đen tổng hợp `docs/features/README.md` & cập nhật `README.md` | `[x]` DONE | [README.md](./features/README.md) |
 | 8 | `TASK-026` | Verify toàn bộ Lint, Test Coverage ($\ge 90\%$), Production Build & Docker Build | `[x]` DONE | — |
 | 8 | `TASK-027` | Security Review OWASP Top 10 & xuất báo cáo `docs/security.md` | `[x]` DONE | [security.md](./security.md) |
-| 8 | `TASK-028` | Push GitHub & Deploy lên Vercel | `HUMAN EXECUTE` | — |
+| 8 | `TASK-028` | Push GitHub & Deploy lên Vercel | `[ ]` PENDING | — |

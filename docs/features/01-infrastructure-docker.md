@@ -10,7 +10,7 @@ flowchart LR
 
 | Hộp đen | Input (Ví dụ) | Output (Ví dụ) | Tác dụng |
 | :--- | :--- | :--- | :--- |
-| [`.gitignore`](../../.gitignore) | `.env.local`, `rule_code/`, `.next/` | Bỏ qua khi `git add` | Chặn lộ secret và file rác |
+| [`.gitignore`](../../.gitignore) | `.env.local`, `.env`, `.next/` | Bỏ qua khi `git add` | Chặn lộ secret và build artifacts |
 | [`vitest.config.ts`](../../vitest.config.ts) | `npm run test:coverage` | `71/71 passed (94.53% lines)` | Test tự động, bắt buộc phủ $\ge 90\%$ |
 | [`test/setup.ts`](../../test/setup.ts) | Chạy test trong `jsdom` | Mock `URL.createObjectURL`, tự `cleanup()` | Giả lập Blob URL & dọn DOM |
 | [`Dockerfile`](../../Dockerfile) | `--target dev` hoặc `runner` | Image `node:22-alpine` (`appuser`) | Môi trường đồng nhất, chạy non-root |

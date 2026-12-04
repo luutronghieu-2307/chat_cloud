@@ -11,7 +11,7 @@
 | **A02 – Cryptographic Failures** | PASS | `GOOGLE_CLIENT_SECRET` chỉ đọc phía server qua `getGoogleServerEnv()`, không có tiền tố `NEXT_PUBLIC_`, không trả về client. Response `/api/google/refresh` đặt `Cache-Control: no-store`. |
 | **A03 – Injection** | PASS | Từ khóa tìm kiếm đi qua `sanitizeSearchKeyword` (loại bỏ `,()*%\` và giới hạn 100 ký tự) trước khi đưa vào PostgREST `.or(...)`. Không dùng `dangerouslySetInnerHTML`, link ngoài gắn `rel="noopener noreferrer"`. |
 | **A04 – Insecure Design** | PASS | File riêng tư trên Drive giữ ở chế độ private (scope tối thiểu `drive.file`), xem qua `Authorization: Bearer` + Blob URL tạm thời (`URL.revokeObjectURL` khi unmount). |
-| **A05 – Security Misconfiguration** | PASS | Docker `runner` chạy bằng non-root user `appuser`. Không hardcode credentials. `.env*` và `rule_code/` được chặn trong `.gitignore` & `.dockerignore`. |
+| **A05 – Security Misconfiguration** | PASS | Docker `runner` chạy bằng non-root user `appuser`. Không hardcode credentials. `.env*` và secrets được chặn trong `.gitignore` & `.dockerignore`. |
 | **A06 – Vulnerable Components** | PASS | `npm install` báo `found 0 vulnerabilities`. |
 | **A07 – Auth & Session Failures** | PASS | `/api/google/refresh` bắt buộc Bearer Supabase JWT và verify lại bằng `supabase.auth.getUser(bearerToken)`. |
 | **A08 – Data Integrity Failures** | PASS | TypeScript `strict: true`, kiểm tra kiểu và status code cho mọi response Drive / Google OAuth / Supabase. |

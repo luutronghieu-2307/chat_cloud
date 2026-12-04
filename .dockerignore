@@ -1,0 +1,35 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+# AI assistant files
+AGENTS.md
+AGENTS_mini.md
+AGENTS_starter.md
+CLAUDE.md
+GEMINI.md
+ROLE.md
+rules/
+roles/
+rule_code/
+.agents/
+.gemini/
+.cursor/
+tasks/
+.tasks/
+TASK_PLAN.md
+task_*.md
+
+# Runtime & dependencies
+node_modules/
+.next/
+out/
+build/
+coverage/
+docs/
+.vscode/
+.idea/
+*.log
+
